@@ -1,0 +1,6 @@
+{
+  "vendor": "shopdemo",
+  "name": "Tema shopdemo",
+  "version": "1.0.0",
+  "routes": "routes.json"
+}

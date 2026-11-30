@@ -1,0 +1,353 @@
+{% extends "shop/base.html" %}{% load i18n l10n shop_tags showcases_tags %}
+
+{% block bodyId %}product{% endblock %}
+
+{% block metaTitle %}{{ product.name }} | {{ shop_settings.SEO_TITLE }}{% endblock %}
+{% block metaDescription %}{{ product.seo_description|default:product.name }}{% endblock %}
+
+{% block content %}
+{% get_data_json product.specifications as json_specifications %}
+{% get_data_json product.specifications_visible as json_specifications_visible %}
+    {% block productHeader %}
+        <div class="product-header py-3">
+            {% block productBreadcrumb %}
+                <nav class="nav-breadcrumb container" aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="home breadcrumb-item">
+                            <a href="{% url 'home' %}">{% trans 'Início' %}</a>
+                        </li>
+                        {% for category in categories %}
+                            <li class="breadcrumb-item">
+                                <a href="{{ category.get_absolute_url }}">{{ category.title }}</a>
+                            </li>
+                        {% endfor %}
+                        <li class="breadcrumb-item active" aria-current="page">{{ product.name }}</li>
+                    </ol>
+                </nav>
+            {% endblock productBreadcrumb %}
+        </div>
+    {% endblock productHeader %}
+    {% localize off %}
+    <div class="product-content">
+        {% block productContent %}
+            <div class="container">
+                <div class="pdp-grid item-product loading-product"
+                     data-product="{{ product.id }}"
+                     data-sku="{{ sku.id }}"
+                     data-upc="{{ product.upc }}">
+
+                    {% block productGallery %}
+                        <div class="pdp-col pdp-gallery">
+                            <div class="product-gallery-wrapper d-flex flex-column-reverse flex-lg-row align-items-stretch align-items-lg-start gap-3">
+                                <div class="gallery-thumbs-col">
+                                    <div class="swiper gallery-thumbs"
+                                         data-direction="horizontal"
+                                         data-slides-per-view="4"
+                                         data-space-between="10"
+                                         data-watch-slides-progress="true"
+                                         data-swiper='{"breakpoints":{"992":{"direction":"vertical"}}}'>
+                                        {# as miniaturas são geradas via JS a partir dos slides principais (data-thumb) #}
+                                        <div class="swiper-wrapper"></div>
+                                    </div>
+                                </div>
+                                <div class="gallery-main-col flex-grow-1 overflow-hidden position-relative">
+                                    <button type="button" class="gallery-zoom-btn" aria-label="{% trans 'Ampliar imagem' %}" title="{% trans 'Ampliar imagem' %}">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <circle cx="11" cy="11" r="7"></circle>
+                                            <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+                                            <line x1="11" y1="8" x2="11" y2="14"></line>
+                                            <line x1="8" y1="11" x2="14" y2="11"></line>
+                                        </svg>
+                                    </button>
+                                    <div class="swiper swiper-container gallery-product"
+                                         data-slides-per-view="1"
+                                         data-loop="true"
+                                         data-zoom="true"
+                                         data-thumbs=".gallery-thumbs">
+                                        <div class="swiper-wrapper">
+                                            {% for image in product.get_images %}
+                                                {% if not image.video and forloop.counter <= 10 %}
+                                                    <div class="swiper-slide">
+                                                        <figure class="swiper-zoom-container mb-0">
+                                                            <img loading="lazy"
+                                                                 src="{{ MEDIA_URL }}{{ image.version_big }}"
+                                                                 data-thumb="{{ MEDIA_URL }}{{ image.version_medium|default:image.version_big }}"
+                                                                 data-zoom-src="{{ MEDIA_URL }}{{ image.version_large|default:image.version_big }}"
+                                                                 class="img-fluid"
+                                                                 alt="{{ product.name }} - {{ forloop.counter }}"
+                                                                 title="{{ product.name }}"
+                                                                 width="{{ shop_settings.SHOP_PRODUCT_THUMB_BIG|split:'x'|first }}" height="{{ shop_settings.SHOP_PRODUCT_THUMB_BIG|split:'x'|last }}"
+                                                                 {% if forloop.first %}fetchpriority="high"{% endif %} />
+                                                        </figure>
+                                                        <div class="swiper-lazy-preloader swiper-lazy-preloader-white"></div>
+                                                    </div>
+                                                {% endif %}
+                                            {% empty %}
+                                                <div class="swiper-slide">
+                                                    <figure class="mb-0"><span class="not-found"></span></figure>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                        <div class="swiper-button-next"></div>
+                                        <div class="swiper-button-prev"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endblock productGallery %}
+
+{% block productInfo %}
+                    {# coluna 2 — informações #}
+                    <div class="pdp-col pdp-info">
+                        <div class="pdp-info-top">
+                            <div class="rating-star rating-star-{{ product.rating|default:0|floatformat:0 }} d-flex align-items-center gap-1">
+                                <span class="star"></span><span class="star"></span><span class="star"></span><span class="star"></span><span class="star"></span>
+                                {% if product.rating_total %}
+                                    <a href="#product-ratings" class="total ms-2 mb-0 fs-12 text-secondary">({{ product.rating_total }})</a>
+                                {% endif %}
+                            </div>
+                            <div class="pdp-wishlist widget-wishlist" data-sku="{{ sku.id }}"></div>
+                        </div>
+
+                        {% if product.brand %}
+                            <div class="item-brand pdp-brand">{{ product.brand }}</div>
+                        {% endif %}
+
+                        <h1 class="item-title pdp-title">{{ product.name }}</h1>
+
+                        {% if product.upc or sku.id %}
+                            <div class="pdp-code">{% trans 'Cód' %}: {{ product.upc|default:sku.id }}</div>
+                        {% endif %}
+
+                        {% with preview=product.details|striptags|safe|truncatewords:80 %}
+                            {% if preview|cut:' ' %}
+                                <p class="pdp-preview">{{ preview }}</p>
+                                <div class="pdp-info-actions">
+                                    <a href="#description" class="pdp-btn-outline">{% trans 'Descrição completa' %} <span aria-hidden="true">↓</span></a>
+                                </div>
+                            {% endif %}
+                        {% endwith %}
+                    </div>
+
+                    {# coluna 3 — compra #}
+                    <div class="pdp-col pdp-buy">
+                        <div class="card pdp-card">
+                            <div class="purchase d-flex flex-column">
+                                {% if product.available %}
+                                    <form method="POST" action="{{ product.get_absolute_url }}" class="product-form">
+                                        {% csrf_token %}
+
+                                        <input type="hidden" value="{{ product.id }}" name="product" />
+                                        <input type="hidden" value="{{ sku.id }}" name="sku" />
+                                        <input type="hidden" value="{{ product.slug }}" name="slug" />
+                                        <input type="hidden" value="{{ sku.price|unlocalize }}" name="price" />
+
+                                                {% block productVariations %}{# marca as opções do SKU da página (sku.options), senão o produto abre sem nenhuma variação marcada #}
+                                                    {% with options=product.get_all_options %}
+                                                        {% regroup options by option_title as options %}
+                                                        {% if options %}
+                                                            <div class="item-variations mb-3">
+                                                                {% for option in options %}
+                                                                    <div class="form-group form-group-{{ option.grouper|slugify }} mb-2"{% if option.list|length <= 1 %} style="display:none"{% endif %}>
+                                                                        <label class="form-label fw-bold fs-12 mb-1 d-block">{{ option.grouper|title }}</label>
+                                                                        {% if product.grid.display == "select" %}
+                                                                            <select name="option_{{ option.list.0.option_id }}" class="form-control" data-title="{{ option.grouper|title }}" required>
+                                                                                <option value="">-------------</option>
+                                                                                {% for value in option.list|dictsort:"option__value" %}
+                                                                                    <option value="{{ value.option__value_id }}"{% if value.option__value_id in sku.options %} selected{% endif %}>{{ value.option__value }}</option>
+                                                                                {% endfor %}
+                                                                            </select>
+                                                                        {% else %}
+                                                                            <div class="values d-flex gap-2 flex-wrap">
+                                                                                {% for value in option.list %}
+                                                                                    <label class="option-value">
+                                                                                        <input type="radio" value="{{ value.option__value_id }}" name="option_{{ value.option_id }}" data-title="{{ option.grouper|title }}" required{% if value.option__value_id in sku.options %} checked{% endif %} />
+                                                                                        <span>{{ value.option__value }}</span>
+                                                                                    </label>
+                                                                                {% endfor %}
+                                                                            </div>
+                                                                        {% endif %}
+                                                                    </div>
+                                                                {% endfor %}
+                                                            </div>
+                                                        {% endif %}
+                                                    {% endwith %}
+                                                {% endblock productVariations %}
+
+                                        {% block productPrices %}
+                                        {% if pix_discount.value > 0 %}{% firstof pix_discount.value as principal %}{% else %}{% firstof sku.price as principal %}{% endif %}
+                                        <div class="pdp-prices">
+                                            {% with selos=product.get_seals|join:"" %}
+                                            {% if "pdp-offer" in selos %}
+                                                {% for seal in product.get_seals %}{% if "pdp-offer" in seal %}{{ seal|safe }}{% endif %}{% endfor %}
+
+                                                <div class="pdp-or"><span>{% trans 'ou' %}</span></div>
+
+                                                <div class="pdp-single">
+                                                    <span class="pdp-offer-label">{% trans '1 unidade' %}</span>
+                                                    {% if sku.unit_price > sku.price %}<p class="unit-price mb-0">{{ sku.unit_price|currency }}</p>{% endif %}
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <p class="sale-price money pdp-single-price mb-0">{{ principal|currency }}</p>
+                                                        {% if pix_discount.value > 0 %}<span class="pdp-chip pdp-chip-pix">{% trans 'no Pix' %}</span>{% endif %}
+                                                    </div>
+                                                    {% if pix_discount.value > 0 %}<p class="pdp-alt mb-0">{% trans 'ou' %} {{ sku.price|currency }} {% trans 'no cartão' %}</p>{% endif %}
+                                                </div>
+                                            {% else %}
+                                                {% if sku.unit_price > sku.price %}<p class="unit-price mb-0">{{ sku.unit_price|currency }}</p>{% endif %}
+                                                <div class="d-flex align-items-center flex-wrap gap-2">
+                                                    <p class="sale-price money mb-0">{{ principal|currency }}</p>
+                                                    {% if sku.unit_price > sku.price %}
+                                                        {% widthratio principal sku.unit_price -100 as desconto_neg %}
+                                                        <span class="pdp-chip pdp-chip-off">-{{ 100|add:desconto_neg }}%</span>
+                                                    {% endif %}
+                                                    {% if pix_discount.value > 0 %}<span class="pdp-chip pdp-chip-pix">{% trans 'no Pix' %}</span>{% endif %}
+                                                </div>
+                                                {% if pix_discount.value > 0 %}<p class="pdp-alt mb-0">{% trans 'ou' %} {{ sku.price|currency }} {% trans 'no cartão' %}</p>{% endif %}
+                                                <p class="installments pdp-alt mb-0{% if not sku.get_card_price %} d-none{% endif %}">
+                                                    <span class="get_min_installments">{{ sku.price|get_min_installments }}</span>x {% trans 'sem juros de' %}
+                                                    <span class="get_card_price">{{ sku.price|get_card_price|currency }}</span>
+                                                </p>
+                                            {% endif %}
+                                            {% endwith %}
+                                        </div>
+                                        {% endblock productPrices %}
+
+                                        <div class="item-purchase detail">
+                                            <div class="quantity product-detail">
+                                                <label class="visually-hidden" for="product-quantity">{% trans 'Quantidade' %}</label>
+                                                <input type="number" value="1" name="quantity" id="product-quantity" class="form-control text-center spinner-input" min="1" step="1" />
+                                            </div>
+
+                                            <button type="submit" class="btn btn-checkout d-flex align-items-center justify-content-center gap-2" data-text-loading="{% trans 'adicionando...' %}">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14l-1.5 10.5a2 2 0 0 1-2 1.5h-7a2 2 0 0 1-2-1.5z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
+                                                {% trans 'Adicionar à cesta' %}
+                                            </button>
+                                        </div>
+
+                                                {% if product.get_seals %}
+                                                    <span class="seals">
+                                                        {% for seal in product.get_seals %}{% if "{" not in seal and "pdp-offer" not in seal %}{{ seal|safe }}{% endif %}{% endfor %}
+                                                    </span>
+                                                {% endif %}
+                                    </form>
+                                {% else %}
+                                    <div class="product-form mt-2">
+                                        <button type="button" class="btn btn-secondary w-100 py-3 disabled text-uppercase" disabled>
+                                            {% trans 'Produto indisponível' %}
+                                        </button>
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div class="content-offers position-relative"></div>
+                        </div>
+
+                        {% block productFreight %}
+                            <div class="card pdp-card">
+                                <form class="form-inline box-calculate-shipping border-0" action="/freight/shipping-simulation/" method="GET" data-content-type="text/javascript">
+                                    <input type="hidden" value="{{ product.get_sku_default.id }}" name="sku" />
+                                    <div class="form-group w-100">
+                                        <label class="pdp-ship-title" for="fieldZipcode">
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h14v12H1z"/><path d="M15 9h4l4 4v3h-8z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></svg>
+                                            {% trans 'Simule a entrega' %}
+                                        </label>
+                                        <div class="input-group flex-nowrap">
+                                            <input type="tel" name="zipcode" class="form-control" placeholder="00000-000" required maxlength="9" data-mask="00000-000" id="fieldZipcode" autocomplete="postal-code" />
+                                            <button type="submit" class="btn btn-zipcode">{% trans 'Calcular' %}</button>
+                                        </div>
+                                    </div>
+                                    <div class="form-return w-100 mt-2"></div>
+                                </form>
+                            </div>
+                        {% endblock productFreight %}
+                    </div>
+
+                    <script>
+                    (function () {
+                        var form = document.querySelector('#product .product-form');
+                        var btn = form && form.querySelector('.pdp-take');
+                        var qty = form && form.querySelector('#product-quantity');
+                        if (!btn || !qty) return;
+                        var min = parseInt(btn.dataset.qtd, 10);
+                        function sync() {
+                            var on = (parseInt(qty.value, 10) || 0) >= min;
+                            btn.classList.toggle('is-active', on);
+                            btn.textContent = on ? btn.dataset.textActive : btn.dataset.text;
+                        }
+                        btn.addEventListener('click', function () {
+                            qty.value = min;
+                            qty.dispatchEvent(new Event('input', { bubbles: true }));
+                            qty.dispatchEvent(new Event('change', { bubbles: true }));
+                            sync();
+                        });
+                        ['input', 'change'].forEach(function (ev) { qty.addEventListener(ev, sync); });
+                        form.addEventListener('click', function () { setTimeout(sync, 0); });
+                    })();
+                    </script>
+                {% endblock productInfo %}
+
+                </div>
+            </div>
+        {% endblock productContent %}
+    </div>
+
+    <div class="container">
+        <div class="cvz-recommendations" data-layout="vertical" data-product="{{ product.id }}" data-limit="8" data-intent="related" data-title="Combina com sua lista">
+    </div>
+    {% endlocalize %}
+
+
+
+    {% block productDetails %}
+        <div class="container">
+            {% with get_contents=product.get_contents %}
+                {% if product.details or json_specifications_visible or get_contents %}
+                    <div class="card card-body border-0 shadow-sm mt-5">
+                        <div class="accessibility-font d-none d-sm-flex align-items-center justify-content-end text-secondary fs-13 px-3">
+                            {% trans 'Acessibilidade' %}
+                            <button type="button" data-action="minus" class="btn btn-link p-0 mx-2" aria-label="{% trans 'Diminuir fonte' %}">A -</button>
+                            <button type="button" data-action="plus" class="btn btn-link p-0" aria-label="{% trans 'Aumentar fonte' %}">A +</button>
+                        </div>
+                        {% if product.details %}
+                            <div class="card-body pt-0" id="product-description">
+                                <div class="card-title fs-18 mb-3">{% trans 'Descrição' %}</div>
+                                <div class="text-body fs-15 text-secondary" id="description">
+                                    {{ product.details|safe }}
+                                </div>
+                            </div>
+                        {% endif %}
+                        
+                        {% for c in get_contents %}
+                            <div class="card-body">
+                                {% if c.title %}<div class="card-title fs-18 mb-3">{{ c.title }}</div>{% endif %}
+                                <div class="text-body">{{ c.content|safe }}</div>
+                            </div>
+                        {% endfor %}
+                    
+                        {% if json_specifications_visible %}
+                            <div class="card-body">
+                                <div class="card-title fs-18 mb-3">{% trans 'Ficha técnica' %}</div>
+                                <table class="table table-striped table-borderless" width="100%">
+                                    <tbody>
+                                        {% for s, v in json_specifications_visible.items %}
+                                            {% if v.value and s not in 'age_group,gender,adult,is_bundle'|split %}
+                                                <tr>
+                                                    <td class="align-middle">{{ v.label }}</td>
+                                                    <td class="align-middle {{ v.label|slugify }}">{{ v.value }}</td>
+                                                </tr>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <div class="mt-5 mb-5">
+                {% include "shop/products/rating-detail.html" %}
+            </div>
+        </div>
+    {% endblock productDetails %}
+
+{% endblock content %}

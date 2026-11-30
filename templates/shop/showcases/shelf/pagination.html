@@ -1,0 +1,23 @@
+{% load l10n shop_tags %}
+{% if object.shelf.title %}
+    <div class="title-showcase">
+        <h2 class="title">{{ object.shelf.title }} </h2>
+        {% if object.shelf.sub_title %}
+            <h3 class="sub-title">{{ object.shelf.sub_title }}</h3>
+        {% endif %}
+    </div>
+{% endif %}
+<div id="{{ object.shelf.name|slugify }}" class="swiper swiper-container list-products" data-slides-per-view="{{ object.shelf.num_columns }}" data-autoplay="{{ object.shelf.autoplay|lower }}" data-loop="{{ object.shelf.loop|lower }}"{% if object.shelf.extra_data.swiper %} data-swiper="{{ object.shelf.extra_data.swiper|return_json }}"{% endif %}{% if object.shelf.attr %} {{ object.shelf.attr|safe }}{% endif %}>
+    <div class="swiper-wrapper">
+        {% for product in object.shelf.get_products %}
+            {% ifchanged product.product_id %}
+                <div class="swiper-slide">{% include "shop/includes/product.html" %}</div>
+            {% endifchanged %}
+        {% endfor %}
+    </div>
+    {% if object.shelf.navigation|lower == 'true' %}
+        <div class="swiper-navigation swiper-button-next"></div>
+        <div class="swiper-navigation swiper-button-prev"></div>
+    {% endif %}
+    {% if object.shelf.pagination %}<div class="swiper-pagination"></div>{% endif %}
+</div>

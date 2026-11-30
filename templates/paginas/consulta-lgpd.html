@@ -1,0 +1,416 @@
+{% extends page_layout %}{% load datastore l10n %}
+{% comment %}
+Portal do Titular (LGPD). Página do tema da loja: templates/paginas/consulta-lgpd.html, publicada em
+   /consulta-lgpd pela rota do routes.json (manifest.json do tema; editor do CMS).
+   Textos da loja: o "with" no começo do bloco page_content (empresa, dpo_nome, dpo_email,
+   dpo_telefone, politica_url, prazo). Na carga pelo datastore_load_example os [[...]] vêm do _vars do
+   JSON e do --vars; depois é só editar aqui.
+   Formulário: datastore_form_data "consulta-lgpd" as ds (template tag) traz os dados PÚBLICOS da coleção
+   (campos, captcha sem secret, honeypot). O formulário padrão inteiro seria só
+   datastore_form "consulta-lgpd"; aqui o HTML é próprio.
+   Envio: datastore/pages/_form_script.html (captcha, honeypot, erros por campo, protocolo no sucesso).
+   Cores: troque só --lgpd-brand (tema claro) e --lgpd-brand-dark (tema escuro) no topo do <style>.
+   Fonte: a do sistema, de propósito. Fonte do Google numa página de privacidade manda o IP do
+   visitante para terceiros antes de ele pedir qualquer coisa.
+{% endcomment %}
+{% block page_title %}Portal do Titular | LGPD{% endblock %}
+{% block page_head %}
+{% include "datastore/pages/_form_style.html" %}
+<meta name="description" content="Exerça seus direitos de titular de dados pessoais (Lei 13.709/2018): acesso, correção, eliminação, portabilidade e mais.">
+<style>
+/* ===== Personalização da loja ===================================================== */
+.lgpd{
+  --lgpd-brand:#1d5c52;        /* cor principal no tema claro (botão, seleção, links)   */
+  --lgpd-brand-dark:#7ccbb9;   /* a mesma cor, mais clara, para o tema escuro            */
+  --lgpd-on-brand:#fff;        /* texto sobre a cor principal                            */
+  --lgpd-on-brand-dark:#0b1f1a;
+  --lgpd-radius:14px;
+  /* ===== Paleta (normalmente não precisa mexer) =================================== */
+  --lgpd-primary:var(--lgpd-brand);
+  --lgpd-on-primary:var(--lgpd-on-brand);
+  --lgpd-bg:#f3f5f4;
+  --lgpd-surface:#fff;
+  --lgpd-ink:#15211d;
+  --lgpd-muted:#4f5b57;
+  --lgpd-line:#d5dcd9;
+  --lgpd-line-strong:#9aa7a2;
+  --lgpd-error:#b42318;
+  --lgpd-error-bg:#fef3f2;
+  --lgpd-ok:#146c43;
+}
+@media (prefers-color-scheme:dark){
+  /* Modo escuro só se o tema da loja também tiver: acrescente a classe lgpd-dark no <div class="lgpd">. */
+  .lgpd.lgpd-dark{
+    color-scheme:dark;
+    --lgpd-primary:var(--lgpd-brand-dark);
+    --lgpd-on-primary:var(--lgpd-on-brand-dark);
+    --lgpd-bg:#0f1513;
+    --lgpd-surface:#17201d;
+    --lgpd-ink:#e7eeeb;
+    --lgpd-muted:#a3b1ac;
+    --lgpd-line:#2c3934;
+    --lgpd-line-strong:#4d5e58;
+    --lgpd-error:#ff9b8f;
+    --lgpd-error-bg:#2b1715;
+    --lgpd-ok:#7fd8a6;
+  }
+}
+/* Tons derivados da cor principal: a loja troca uma cor e o resto acompanha. */
+.lgpd{
+  --lgpd-tint:color-mix(in srgb,var(--lgpd-primary) 9%,var(--lgpd-surface));
+  --lgpd-ring:color-mix(in srgb,var(--lgpd-primary) 32%,transparent);
+  /* o formulário padrão (_form_style.html) lê as --ds-*; aqui elas seguem a paleta acima */
+  --ds-surface:var(--lgpd-surface);--ds-text:var(--lgpd-ink);--ds-muted:var(--lgpd-muted);
+  --ds-border:var(--lgpd-line);--ds-border-strong:var(--lgpd-line-strong);
+  --ds-accent:var(--lgpd-primary);--ds-accent-text:var(--lgpd-on-primary);--ds-accent-soft:var(--lgpd-tint);
+  --ds-focus:var(--lgpd-ring);--ds-error:var(--lgpd-error);--ds-error-bg:var(--lgpd-error-bg);
+  --ds-error-ring:color-mix(in srgb,var(--lgpd-error) 25%,transparent);--ds-ok:var(--lgpd-ok);
+  --ds-radius-sm:9px;
+  color-scheme:light;
+  color:var(--lgpd-ink);  /* fundo: o da loja */
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  display:grid;gap:32px;container-type:inline-size;
+  /* coluna centralizada dentro do layout da loja */
+  box-sizing:border-box;width:100%;max-width:880px;margin:0 auto;padding:40px 16px 72px;
+  line-height:1.55;
+}
+.lgpd *,.lgpd *::before,.lgpd *::after{box-sizing:border-box}
+.lgpd a{color:var(--lgpd-primary);text-underline-offset:.18em}
+.lgpd a:focus-visible{outline:2px solid var(--lgpd-primary);outline-offset:2px;border-radius:2px}
+.lgpd h1,.lgpd h2,.lgpd h3{color:var(--lgpd-ink);text-wrap:balance}
+
+/* ===== Abertura ===== */
+.lgpd-hero{display:grid;gap:14px;max-width:64ch}
+.lgpd-hero h1{font-size:clamp(2rem,1.55rem + 2vw,2.875rem);line-height:1.06;letter-spacing:-.03em;font-weight:750;margin:0}
+.lgpd-lead{margin:0;font-size:1.0625rem;line-height:1.6;color:var(--lgpd-muted)}
+.lgpd-nowrap{white-space:nowrap}
+.lgpd-lead strong{color:var(--lgpd-ink);font-weight:600}
+
+/* ===== Como funciona: passos ligados por uma linha ===== */
+.lgpd-steps{list-style:none;margin:0;padding:0;display:grid;gap:0;counter-reset:lgpd}
+.lgpd-step{position:relative;display:grid;align-content:start;grid-template-columns:36px 1fr;column-gap:14px;padding-bottom:20px}
+.lgpd-step:last-child{padding-bottom:0}
+.lgpd-step::before{content:"";position:absolute;left:17px;top:38px;bottom:2px;width:2px;background:var(--lgpd-line)}
+.lgpd-step:last-child::before{display:none}
+.lgpd-dot{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:2px solid var(--lgpd-primary);color:var(--lgpd-primary);background:var(--lgpd-surface);font-weight:700;font-variant-numeric:tabular-nums;font-size:.9375rem;position:relative;z-index:1}
+.lgpd-step strong{display:block;font-size:1rem;line-height:1.3;padding-top:7px;margin-bottom:3px}
+.lgpd-step p{margin:0;font-size:.9375rem;line-height:1.5;color:var(--lgpd-muted)}
+@container (min-width:620px){
+  .lgpd-steps{grid-template-columns:repeat(3,1fr);column-gap:24px}
+  .lgpd-step{grid-template-columns:1fr;padding-bottom:0}
+  .lgpd-step::before{left:46px;right:-14px;top:17px;bottom:auto;width:auto;height:2px}
+  .lgpd-step strong{padding-top:14px}
+}
+/* estado de progresso (tela de sucesso) */
+.lgpd-step[data-state=done] .lgpd-dot{background:var(--lgpd-primary);color:var(--lgpd-on-primary)}
+.lgpd-step[data-state=done]::before{background:var(--lgpd-primary)}
+.lgpd-step[data-state=now] .lgpd-dot{box-shadow:0 0 0 5px var(--lgpd-ring)}
+.lgpd-step[data-state=next] .lgpd-dot{border-color:var(--lgpd-line-strong);color:var(--lgpd-muted)}
+.lgpd-dot svg{width:18px;height:18px}
+
+/* ===== Painel do formulário ===== */
+.lgpd-panel{background:var(--lgpd-surface);border:1px solid var(--lgpd-line);border-radius:var(--lgpd-radius);box-shadow:0 1px 2px color-mix(in srgb,var(--lgpd-ink) 6%,transparent),0 12px 32px -18px color-mix(in srgb,var(--lgpd-ink) 22%,transparent)}
+.lgpd-form{gap:0}
+.lgpd-section{display:grid;gap:22px;padding:clamp(20px,5cqi,36px)}
+.lgpd-section+.lgpd-section{border-top:1px solid var(--lgpd-line)}
+.lgpd-section-head{display:grid;gap:4px}
+.lgpd-section-head h2{font-size:1.1875rem;line-height:1.3;letter-spacing:-.01em;margin:0}
+.lgpd-section-head p{margin:0;font-size:.9375rem;color:var(--lgpd-muted)}
+.lgpd-row{display:grid;gap:22px}
+@container (min-width:560px){.lgpd-row{grid-template-columns:1fr 1fr}}
+.lgpd-field-sm{max-width:12rem}
+
+/* Quem é você: chips de rádio */
+.lgpd-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.lgpd-chip{position:relative;display:inline-flex;align-items:center;gap:0;min-height:44px;padding:9px 16px;border:1px solid var(--lgpd-line-strong);border-radius:999px;cursor:pointer;font-weight:500;line-height:1.25;transition:background-color .15s,border-color .15s}
+.lgpd-chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.lgpd-chip:hover{border-color:var(--lgpd-ink)}
+.lgpd-chip::before{content:"";width:0;height:10px;border:solid var(--lgpd-on-primary);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-2px);opacity:0;margin-right:0;transition:width .15s,opacity .15s,margin .15s}
+.lgpd-chip:has(input:checked){background:var(--lgpd-primary);border-color:var(--lgpd-primary);color:var(--lgpd-on-primary)}
+.lgpd-chip:has(input:checked)::before{width:5px;opacity:1;margin-right:10px}
+.lgpd-chip:has(input:focus-visible){outline:2px solid var(--lgpd-primary);outline-offset:3px}
+.lgpd-chips:has([aria-invalid=true]) .lgpd-chip{border-color:var(--lgpd-error)}
+
+/* Direitos do art. 18: lista de rádios com descrição */
+.lgpd-rights{display:grid;gap:8px;margin-top:4px}
+@container (min-width:600px){.lgpd-rights{grid-template-columns:1fr 1fr}}
+.lgpd-right{display:grid;grid-template-columns:20px 1fr;column-gap:12px;row-gap:2px;align-content:start;padding:13px 14px;border:1px solid var(--lgpd-line);border-radius:10px;cursor:pointer;transition:background-color .15s,border-color .15s}
+.lgpd-right:hover{border-color:var(--lgpd-line-strong)}
+.lgpd-right input{grid-row:1/3;margin-top:1px}
+.lgpd-right-t{font-weight:600;line-height:1.3}
+.lgpd-right-d{grid-column:2;font-size:.875rem;line-height:1.45;color:var(--lgpd-muted)}
+.lgpd-right:has(input:checked){border-color:var(--lgpd-primary);background:var(--lgpd-tint);box-shadow:inset 0 0 0 1px var(--lgpd-primary)}
+.lgpd-right:has(input:focus-visible){outline:2px solid var(--lgpd-primary);outline-offset:2px}
+.lgpd-right input:focus-visible{outline:none}
+.lgpd-rights:has([aria-invalid=true]) .lgpd-right{border-color:color-mix(in srgb,var(--lgpd-error) 55%,var(--lgpd-line))}
+
+/* CPF parcial: um campo só, com o meio mascarado */
+.lgpd-cpf{display:inline-flex;align-items:center;width:max-content;max-width:100%;min-height:46px;padding:0 6px;border:1px solid var(--lgpd-line-strong);border-radius:9px;background:var(--lgpd-surface);font-size:1.125rem;font-variant-numeric:tabular-nums;transition:border-color .15s,box-shadow .15s}
+.lgpd-cpf:hover{border-color:var(--lgpd-ink)}
+.lgpd-cpf:focus-within{border-color:var(--lgpd-primary);box-shadow:0 0 0 3px var(--lgpd-ring)}
+.lgpd-cpf:has([aria-invalid=true]){border-color:var(--lgpd-error);background:var(--lgpd-error-bg)}
+.ds-form .lgpd-cpf input{border:0!important;box-shadow:none!important;background:transparent!important;min-height:40px;padding:6px 4px;border-radius:6px;text-align:center;letter-spacing:.08em;font-size:inherit;font-variant-numeric:tabular-nums}
+.ds-form .lgpd-cpf input#ds-cpf_inicio{width:3.3em;text-align:right;padding-right:0}
+.ds-form .lgpd-cpf input#ds-cpf_fim{width:2.6em;text-align:left;padding-left:2px}
+.ds-form .lgpd-cpf input:focus{background:var(--lgpd-tint)!important}
+.lgpd-cpf-mask{color:var(--lgpd-muted);letter-spacing:.08em;user-select:none;padding:0}
+
+/* Envio */
+.lgpd-submit{display:grid;gap:14px;padding:clamp(20px,5cqi,36px);border-top:1px solid var(--lgpd-line);background:color-mix(in srgb,var(--lgpd-bg) 55%,var(--lgpd-surface));border-radius:0 0 var(--lgpd-radius) var(--lgpd-radius)}
+.lgpd-fine{margin:0;font-size:.875rem;line-height:1.5;color:var(--lgpd-muted)}
+
+/* ===== Sucesso ===== */
+.lgpd-done[hidden],.lgpd-form[hidden]{display:none}
+/* depois do envio, o andamento aparece dentro da confirmação: some o "como funciona" do topo */
+.lgpd:has(.lgpd-done:not([hidden]))>.lgpd-steps{display:none}
+.lgpd-done{display:grid;gap:22px;padding:clamp(24px,6cqi,44px)}
+.lgpd-done:focus{outline:none}
+.lgpd-done-head{display:grid;gap:10px}
+.lgpd-done-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--lgpd-tint);color:var(--lgpd-primary)}
+.lgpd-done-icon svg{width:26px;height:26px}
+.lgpd-done h2{font-size:clamp(1.5rem,1.25rem + 1vw,1.875rem);line-height:1.15;letter-spacing:-.02em;margin:0}
+.lgpd-done p{margin:0;color:var(--lgpd-muted);max-width:60ch}
+.lgpd-done p strong{color:var(--lgpd-ink)}
+.lgpd-protocol{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:14px 16px;border:1px dashed var(--lgpd-line-strong);border-radius:10px}
+.lgpd-protocol[hidden]{display:none}
+.lgpd-protocol-label{font-size:.875rem;color:var(--lgpd-muted)}
+.lgpd-protocol-value{font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:.02em;overflow-wrap:anywhere;flex:1 1 16rem}
+.lgpd-copy{font:inherit;font-size:.875rem;font-weight:600;color:var(--lgpd-primary);background:var(--lgpd-tint);border:0;border-radius:7px;padding:7px 12px;min-height:36px;cursor:pointer}
+.lgpd-copy:focus-visible{outline:2px solid var(--lgpd-primary);outline-offset:2px}
+
+/* ===== Contato do encarregado ===== */
+.lgpd-contact{display:grid;gap:4px;font-size:.9375rem;color:var(--lgpd-muted);padding-top:4px}
+.lgpd-contact strong{color:var(--lgpd-ink);font-weight:600}
+.lgpd-contact p{margin:0}
+
+@media (prefers-reduced-motion:reduce){.lgpd *{transition:none!important}}
+@media (forced-colors:active){.lgpd-chip:has(input:checked),.lgpd-right:has(input:checked){outline:2px solid CanvasText}}
+</style>
+{% endblock %}
+
+{% block page_content %}
+{% datastore_form_data "consulta-lgpd" as ds %}
+{% with empresa="Shop Demo"|default:"a empresa" prazo="15"|default:"15" dpo_nome="Encarregado de Proteção de Dados (DPO)"|default:"Encarregado de Proteção de Dados (DPO)" dpo_email="dpo@shopdemo.com.br" dpo_telefone="" politica_url="" %}
+<div class="lgpd">
+  <header class="lgpd-hero">
+    <h1>Portal do Titular</h1>
+    <p class="lgpd-lead">Por aqui você exerce, junto a <strong>{{ empresa }}</strong>, os direitos sobre os seus dados pessoais
+      garantidos pelo art. 18 da LGPD (<span class="lgpd-nowrap">Lei nº 13.709/2018</span>):
+      saber se tratamos seus dados, acessá-los, corrigi-los, pedir a eliminação, a portabilidade e mais.
+      Vale para clientes, colaboradores, ex-colaboradores e parceiros.</p>
+  </header>
+
+  <ol class="lgpd-steps" aria-label="Como funciona">
+    <li class="lgpd-step"><span class="lgpd-dot" aria-hidden="true">1</span><div><strong>Envie o pedido</strong>
+      <p>Use o e-mail que você tem conosco: ele é a chave de identificação dos seus dados.</p></div></li>
+    <li class="lgpd-step"><span class="lgpd-dot" aria-hidden="true">2</span><div><strong>Confirme pelo e-mail</strong>
+      <p>O pedido só passa a valer depois que você seguir as instruções da mensagem que enviaremos.</p></div></li>
+    <li class="lgpd-step"><span class="lgpd-dot" aria-hidden="true">3</span><div><strong>Receba a resposta</strong>
+      <p>Respondemos pelo mesmo e-mail em até {{ prazo }} dias.</p></div></li>
+  </ol>
+
+  <div class="lgpd-panel">
+  {% if ds %}
+  {{ ds.meta|json_script:ds.meta_script_id }}
+  {# method=post + action=about:blank + botão desabilitado até o script ligar: sem JS nada é enviado e os dados nunca vão para a URL. #}
+  <form class="ds-form lgpd-form" method="post" action="about:blank" data-ds-form data-ds-api="{{ ds.api_url }}" data-ds-meta="{{ ds.meta_script_id }}"
+        data-ds-honeypot="{{ ds.honeypot_field }}" enctype="multipart/form-data">
+
+    <section class="lgpd-section" aria-labelledby="lgpd-s-pedido">
+      <div class="lgpd-section-head">
+        <h2 id="lgpd-s-pedido">O que você quer pedir</h2>
+        <p>Campos com <span class="ds-req" aria-hidden="true">*</span><span class="ds-sr">asterisco</span> são obrigatórios.</p>
+      </div>
+
+      {% with f=ds.fields_by_name.quem_sou %}
+      <fieldset class="ds-field" aria-describedby="ds-err-quem_sou">
+        <legend>Qual é a sua relação com {{ empresa }}? <span class="ds-req" aria-hidden="true">*</span></legend>
+        <p class="ds-error" id="ds-err-quem_sou" data-ds-error="quem_sou" hidden></p>
+        <div class="lgpd-chips">
+          {% for opt in f.options %}
+          <label class="lgpd-chip"><input type="radio" name="quem_sou" value="{{ opt }}" required>{{ opt }}</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% endwith %}
+
+      {% with f=ds.fields_by_name.direito %}
+      <fieldset class="ds-field" aria-describedby="ds-err-direito">
+        <legend>{{ f.label }} <span class="ds-req" aria-hidden="true">*</span></legend>
+        <p class="ds-error" id="ds-err-direito" data-ds-error="direito" hidden></p>
+        <div class="lgpd-rights">
+          {% for opt in f.options %}
+          <label class="lgpd-right">
+            <input type="radio" name="direito" value="{{ opt }}" required aria-describedby="lgpd-dr-{{ forloop.counter }}">
+            <span class="lgpd-right-t">{{ opt }}</span>
+            <span class="lgpd-right-d" id="lgpd-dr-{{ forloop.counter }}">{% if opt == "Confirmação da existência de tratamento" %}Saber se {{ empresa }} trata algum dado pessoal seu.{% elif opt == "Acesso aos dados" %}Receber uma cópia dos dados que temos sobre você.{% elif opt == "Correção de dados incompletos, inexatos ou desatualizados" %}Atualizar o que estiver errado ou faltando.{% elif opt == "Anonimização, bloqueio ou eliminação" %}Para dados desnecessários, excessivos ou tratados fora do que a lei permite.{% elif opt == "Portabilidade" %}Levar seus dados para outra empresa que preste o mesmo serviço.{% elif opt == "Eliminação de dados tratados com consentimento" %}Apagar o que você autorizou, exceto o que a lei obriga a guardar.{% elif opt == "Informação sobre compartilhamento" %}Saber com quais empresas e órgãos públicos seus dados são compartilhados.{% elif opt == "Informação sobre a possibilidade de não consentir" %}Entender o que muda se você não der o consentimento.{% elif opt == "Revogação do consentimento" %}Retirar, a qualquer momento, uma autorização que você deu.{% elif opt == "Reclamação junto à ANPD" %}Registrar uma reclamação, que também pode ser levada à Autoridade Nacional (ANPD).{% elif opt == "Oposição" %}Se opor a um tratamento feito sem consentimento que descumpra a lei.{% elif opt == "Revisão de decisões automatizadas" %}Pedir revisão de uma decisão tomada só por sistema, sem pessoa envolvida.{% endif %}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% endwith %}
+
+      {% with f=ds.fields_by_name.mensagem %}
+      <div class="ds-field">
+        <label for="ds-mensagem">{{ f.label }}</label>
+        <p class="ds-help" id="ds-help-mensagem">{{ f.help }}</p>
+        <textarea id="ds-mensagem" name="mensagem" rows="4" maxlength="{{ f.max_length|default:4000|unlocalize }}" aria-describedby="ds-help-mensagem ds-err-mensagem"></textarea>
+        <p class="ds-error" id="ds-err-mensagem" data-ds-error="mensagem" hidden></p>
+      </div>
+      {% endwith %}
+
+      {% if ds.fields_by_name.anexo %}{% with f=ds.fields_by_name.anexo %}
+      <div class="ds-field">
+        <label for="ds-anexo">{{ f.label }}</label>
+        <p class="ds-help" id="ds-help-anexo">{{ f.help|default:"Caso seja necessário, anexe um arquivo PDF, JPG, PNG, HEIC ou DOCX." }}</p>
+        <input type="file" id="ds-anexo" name="anexo" accept="{{ f.file.accept|default:'.pdf,.jpg,.jpeg,.png,.heic,.heif,.docx' }}" aria-describedby="ds-help-anexo ds-err-anexo">
+        <p class="ds-error" id="ds-err-anexo" data-ds-error="anexo" hidden></p>
+      </div>
+      {% endwith %}{% endif %}
+    </section>
+
+    <section class="lgpd-section" aria-labelledby="lgpd-s-titular">
+      <div class="lgpd-section-head">
+        <h2 id="lgpd-s-titular">Quem está pedindo</h2>
+        <p>Usamos estes dados só para confirmar que você é o titular.</p>
+      </div>
+
+      <div class="ds-field">
+        <label for="ds-email">{{ ds.fields_by_name.email.label }} <span class="ds-req" aria-hidden="true">*</span></label>
+        <p class="ds-help" id="ds-help-email">{{ ds.fields_by_name.email.help }}</p>
+        <input type="email" id="ds-email" name="email" required maxlength="254" autocomplete="email" spellcheck="false" aria-describedby="ds-help-email ds-err-email">
+        <p class="ds-error" id="ds-err-email" data-ds-error="email" hidden></p>
+      </div>
+
+      <div class="lgpd-row">
+        <div class="ds-field">
+          <label for="ds-nome">{{ ds.fields_by_name.nome.label }} <span class="ds-req" aria-hidden="true">*</span></label>
+          <input id="ds-nome" name="nome" required minlength="2" maxlength="80" autocomplete="given-name" aria-describedby="ds-err-nome">
+          <p class="ds-error" id="ds-err-nome" data-ds-error="nome" hidden></p>
+        </div>
+        <div class="ds-field">
+          <label for="ds-sobrenome">{{ ds.fields_by_name.sobrenome.label }} <span class="ds-req" aria-hidden="true">*</span></label>
+          <input id="ds-sobrenome" name="sobrenome" required minlength="2" maxlength="120" autocomplete="family-name" aria-describedby="ds-err-sobrenome">
+          <p class="ds-error" id="ds-err-sobrenome" data-ds-error="sobrenome" hidden></p>
+        </div>
+      </div>
+
+      <fieldset class="ds-field" aria-describedby="lgpd-cpf-help ds-err-cpf_inicio ds-err-cpf_fim">
+        <legend>CPF, só o começo e o fim <span class="ds-req" aria-hidden="true">*</span></legend>
+        <p class="ds-help" id="lgpd-cpf-help">Os 3 primeiros e os 2 últimos dígitos bastam para confirmar quem é você, sem expor o número inteiro.</p>
+        <div class="lgpd-cpf">
+          <label class="ds-sr" for="ds-cpf_inicio">3 primeiros dígitos do CPF</label>
+          <input id="ds-cpf_inicio" name="cpf_inicio" required inputmode="numeric" pattern="[0-9]{3}" minlength="3" maxlength="3" autocomplete="off" placeholder="000" data-ds-hint="Digite os 3 primeiros dígitos do CPF." data-ds-required="Digite os 3 primeiros dígitos do CPF." aria-describedby="ds-err-cpf_inicio">
+          <span class="lgpd-cpf-mask" aria-hidden="true">.•••.•••-</span>
+          <label class="ds-sr" for="ds-cpf_fim">2 últimos dígitos do CPF</label>
+          <input id="ds-cpf_fim" name="cpf_fim" required inputmode="numeric" pattern="[0-9]{2}" minlength="2" maxlength="2" autocomplete="off" placeholder="00" data-ds-hint="Digite os 2 últimos dígitos do CPF." data-ds-required="Digite os 2 últimos dígitos do CPF." aria-describedby="ds-err-cpf_fim">
+        </div>
+        <p class="ds-error" id="ds-err-cpf_inicio" data-ds-error="cpf_inicio" hidden></p>
+        <p class="ds-error" id="ds-err-cpf_fim" data-ds-error="cpf_fim" hidden></p>
+      </fieldset>
+
+      <div class="lgpd-row">
+        <div class="ds-field">
+          <label for="ds-telefone">{{ ds.fields_by_name.telefone.label }} <span class="ds-req" aria-hidden="true">*</span></label>
+          <p class="ds-help" id="ds-help-telefone">{{ ds.fields_by_name.telefone.help }}</p>
+          <input type="tel" id="ds-telefone" name="telefone" required maxlength="20" pattern="[0-9\(\)+ .\-]{10,20}" autocomplete="tel" inputmode="tel" placeholder="(00) 00000-0000" data-ds-hint="Informe o telefone com DDD, como (31) 99999-0000." aria-describedby="ds-help-telefone ds-err-telefone">
+          <p class="ds-error" id="ds-err-telefone" data-ds-error="telefone" hidden></p>
+        </div>
+        <div class="ds-field">
+          <label for="ds-nascimento">{{ ds.fields_by_name.nascimento.label }} <span class="ds-req" aria-hidden="true">*</span></label>
+          <p class="ds-help" id="ds-help-nascimento">{{ ds.fields_by_name.nascimento.help }}</p>
+          <input id="ds-nascimento" name="nascimento" required inputmode="numeric" placeholder="DD/MM" pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])" maxlength="5" autocomplete="off" data-ds-hint="Use o formato DD/MM, como 07/03." aria-describedby="ds-help-nascimento ds-err-nascimento">
+          <p class="ds-error" id="ds-err-nascimento" data-ds-error="nascimento" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    {% if ds.honeypot_field %}
+    <div class="ds-hp" aria-hidden="true"><label for="ds-hp">Deixe em branco</label><input type="text" id="ds-hp" name="{{ ds.honeypot_field }}" tabindex="-1" autocomplete="off"></div>
+    {% endif %}
+
+    <div class="lgpd-submit">
+      <noscript><p class="ds-nojs">Para enviar o pedido, ative o JavaScript do navegador{% if dpo_email %} ou escreva para <a href="mailto:{{ dpo_email }}">{{ dpo_email }}</a>{% endif %}.</p></noscript>
+      <p class="ds-status" data-ds-status role="status" aria-live="polite"></p>
+      <div class="ds-actions">
+        <div data-ds-captcha></div>
+        <button type="submit" class="ds-button" disabled data-ds-js-enable>Enviar pedido</button>
+      </div>
+      <p class="lgpd-fine">Depois de enviar, você recebe um e-mail para confirmar o pedido.{% if politica_url %} Saiba como tratamos seus dados na <a href="{{ politica_url }}">política de privacidade</a>.{% endif %}</p>
+    </div>
+  </form>
+
+  <section class="lgpd-done" data-ds-success hidden tabindex="-1" aria-labelledby="lgpd-done-title">
+    <div class="lgpd-done-head">
+      <span class="lgpd-done-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      <h2 id="lgpd-done-title">Pedido enviado. Falta confirmar pelo e-mail.</h2>
+      <p>Mandamos uma mensagem para o e-mail informado. <strong>O pedido só passa a valer depois que você seguir as instruções dela.</strong></p>
+    </div>
+    <p class="lgpd-protocol" data-ds-protocol hidden>
+      <span class="lgpd-protocol-label">Protocolo</span>
+      <span class="lgpd-protocol-value" data-ds-protocol-value></span>
+      <button type="button" class="lgpd-copy" data-lgpd-copy>Copiar</button>
+    </p>
+    <ol class="lgpd-steps" aria-label="Andamento do pedido">
+      <li class="lgpd-step" data-state="done"><span class="lgpd-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><strong>Pedido enviado</strong><p>Concluído.</p></div></li>
+      <li class="lgpd-step" data-state="now" aria-current="step"><span class="lgpd-dot" aria-hidden="true">2</span><div><strong>Confirme pelo e-mail</strong><p>Agora: abra a mensagem e siga as instruções.</p></div></li>
+      <li class="lgpd-step" data-state="next"><span class="lgpd-dot" aria-hidden="true">3</span><div><strong>Receba a resposta</strong><p>Em até {{ prazo }} dias, no mesmo e-mail.</p></div></li>
+    </ol>
+    <p>Não chegou em alguns minutos? Confira a caixa de spam{% if dpo_email %} ou escreva para <a href="mailto:{{ dpo_email }}">{{ dpo_email }}</a>{% endif %}.</p>
+  </section>
+  {% else %}
+  <p class="ds-status" data-kind="error" role="status">O formulário está indisponível no momento.{% if dpo_email %} Escreva para <a href="mailto:{{ dpo_email }}">{{ dpo_email }}</a>.{% endif %}</p>
+  {% endif %}
+  </div>
+
+  <footer class="lgpd-contact">
+    <p>Dúvidas, críticas ou sugestões sobre o tratamento dos seus dados? Fale com
+      <strong>{{ dpo_nome }}</strong>{% if dpo_email %} pelo e-mail <a href="mailto:{{ dpo_email }}">{{ dpo_email }}</a>{% endif %}{% if dpo_telefone %}{% if dpo_email %} ou{% endif %} pelo telefone {{ dpo_telefone }}{% endif %}.</p>
+  </footer>
+</div>
+{% endwith %}
+{% include "datastore/pages/_form_script.html" %}
+<script>
+/* Máscaras leves do Portal do Titular e o botão de copiar o protocolo. Não muda o que é enviado. */
+(function () {
+  "use strict";
+  var form = document.querySelector(".lgpd-form");
+  if (!form) return;
+  function digits(v, max) { return v.replace(/\D/g, "").slice(0, max); }
+  var ini = form.querySelector("#ds-cpf_inicio"), fim = form.querySelector("#ds-cpf_fim");
+  var tel = form.querySelector("#ds-telefone"), nasc = form.querySelector("#ds-nascimento");
+  if (ini && fim) {
+    ini.addEventListener("input", function (e) {
+      ini.value = digits(ini.value, 3);
+      if (ini.value.length === 3 && e.inputType && e.inputType.indexOf("insert") === 0) fim.focus();
+    });
+    fim.addEventListener("input", function () { fim.value = digits(fim.value, 2); });
+    fim.addEventListener("keydown", function (e) {
+      if (e.key === "Backspace" && !fim.value) { ini.focus(); }
+    });
+  }
+  if (tel) tel.addEventListener("input", function (e) {
+    if (/^\s*\+/.test(tel.value) || (e.inputType || "").indexOf("delete") === 0) return; // internacional ou apagando: não mexe
+    var d = digits(tel.value, 11), out = d;
+    if (d.length > 2) out = "(" + d.slice(0, 2) + ") " + d.slice(2);
+    if (d.length >= 10) out = "(" + d.slice(0, 2) + ") " + d.slice(2, d.length - 4) + "-" + d.slice(d.length - 4);
+    d = out;
+    tel.value = d;
+  });
+  if (nasc) nasc.addEventListener("input", function (e) {
+    if ((e.inputType || "").indexOf("delete") === 0) return;
+    var d = digits(nasc.value, 4);
+    nasc.value = d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
+  });
+  var copy = document.querySelector("[data-lgpd-copy]");
+  if (copy) copy.addEventListener("click", function () {
+    var value = document.querySelector("[data-ds-protocol-value]").textContent;
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(value).then(function () {
+      copy.textContent = "Copiado";
+      setTimeout(function () { copy.textContent = "Copiar"; }, 2000);
+    });
+  });
+})();
+</script>
+{% endblock %}

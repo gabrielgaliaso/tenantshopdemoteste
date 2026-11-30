@@ -1,0 +1,12 @@
+[
+  {
+    "name": "Consulta LGPD",
+    "path": "/consulta-lgpd",
+    "template": "paginas/consulta-lgpd.html"
+  },
+  {
+    "name": "CHAT",
+    "path": "/chat",
+    "template": "chat.html"
+  }
+]

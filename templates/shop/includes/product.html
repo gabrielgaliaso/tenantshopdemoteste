@@ -1,0 +1,184 @@
+{% load i18n l10n thumbnail shop_tags user_agents %}
+{% with product.has_stock as has_stock %}
+    {% localize off %}
+    {% with specs=product.specifications|load_json %}
+        <div 
+            class="item-product loading-product{% if object.shelf %} shelf-card{% endif %}{% if not has_stock %} not-stock{% endif %}{% if object.shelf and product.pbmpag_active %} pbm-product{% endif %}" 
+            data-product="{{ product.product_id }}" 
+            data-sku="{{ product.django_id }}" 
+        >
+            {% if object.shelf and has_stock and product.available and product.price and product.descont_percentage and not product.pbmpag_active %}
+                <p class="shelf-discount">{{ product.descont_percentage|floatformat|cut:'-' }}% OFF</p>
+            {% endif %}
+            <div class="item-image position-relative">
+                <a href="{{ product.get_absolute_url }}">
+                    {% with width=shop_settings.SHOP_PRODUCT_THUMB_SMALL|split:'x'|first height=shop_settings.SHOP_PRODUCT_THUMB_SMALL|split:'x'|last %}
+                        {% if product.image %}
+                            {% if forloop.counter <= 2 %}
+                                <img src="{{ MEDIA_URL }}{{ product.image }}" alt="{{ product.name }}" title="{{ product.name }}" width="{{ width }}" height="{{ height }}" fetchpriority="high" />
+                            {% else %}
+                                <img src="{{ MEDIA_URL }}{{ product.image }}" alt="{{ product.name }}" title="{{ product.name }}" width="{{ width }}" height="{{ height }}" loading="lazy" />
+                            {% endif %}
+                        {% else %}
+                            <span class="not-found"></span>
+                        {% endif %}
+                    {% endwith %}
+                </a>
+                {% if product.get_seals or object.shelf and specs.produto_controlado.value|slugify == 'sim' %}
+                    <span class="seals">
+                        {% for seal in product.get_seals %}
+                            {% if "pdp-offer" not in seal %}{% if not object.shelf or "{" not in seal %}{{ seal|safe }}{% endif %}{% endif %}
+                        {% endfor %}
+                        {% if object.shelf and specs.produto_controlado.value|slugify == 'sim' %}
+                            <span class="seal retencao_receita">Retenção de receita</span>
+                        {% endif %}
+                    </span>
+                {% endif %}
+                <div class="widget-wishlist position-absolute top-0 end-0 fs-20" data-sku="{{ product.django_id }}"></div>
+            </div>
+            <div class="item-content">
+                {% if object.shelf and product.pbmpag_active %}
+                    <span class="seal pbm-seal {{ product.pbmpag_backend }}">Desconto Laboratório</span>
+                {% endif %}
+                {% if object.shelf %}
+                    <div class="rating-star rating-star-{{ product.rating|default:0|floatformat:0 }} d-flex align-items-center gap-1"
+                         role="img" aria-label="Nota {{ product.rating|default:0 }} de 5, {{ product.rating_total|default:0 }} avaliações">
+                        <span class="star"></span>
+                        <span class="star"></span>
+                        <span class="star"></span>
+                        <span class="star"></span>
+                        <span class="star"></span>
+                        <span class="total ms-1">({{ product.rating_total|default:0 }})</span>
+                    </div>
+                {% endif %}
+                {% if product.brand %}
+                    <div class="item-brand">{{ product.brand }}</div>
+                {% elif not object.shelf %}
+                    <div class="item-brand py-2"></div>
+                {% endif %}
+                <h3 class="item-title">
+                    <a href="{{ product.get_absolute_url }}">
+                        {{ product.name }}
+                    </a>
+                </h3>
+                {% with seals_all=product.get_seals|join:"" %}
+<div class="item-prices position-relative">
+                    {% if object.shelf and not has_stock and specs.produto_controlado.value|slugify == 'sim' %}
+                        <p class="font-size-14 my-4 fw-bold">Venda não permitida</p>
+                    {% elif object.shelf and not has_stock or object.shelf and not product.available %}
+                        <p class="font-size-14 my-4 fw-bold">Avise-me</p>
+                    {% elif not has_stock %}
+                        <p class="font-size-14 my-4 text-secondary">Produto Indisponível</p>
+                    {% elif not product.available %}
+                        <p class="font-size-14 my-4 text-secondary">Produto Indisponível</p>
+                    {% elif object.shelf and product.pbmpag_active and product.pbmpag_minimal_price and product.pbmpag_minimal_price > 0 %}
+                        <div class="prices">
+                            <div>A partir de:</div>
+                            <p class="sale-price money"><strong>{{ product.pbmpag_minimal_price|currency }}</strong></p>
+                        </div>
+                        <div class="pbm-widget my-2" data-ean="{{ product.ean_13 }}" data-type="sm" data-is-document-required="{{ product.pbmpag_document_is_required|lower }}"></div>
+                    {% elif product.price and "pdp-offer" in seals_all %}
+                        <div class="list-offer-prices">
+                            {% for seal in product.get_seals %}{% if "pdp-offer" in seal %}{{ seal|safe }}{% endif %}{% endfor %}
+                            <p class="list-offer-unit">{% trans 'ou' %} {{ product.price|currency }}/un</p>
+                        </div>
+                    {% elif product.price %}
+                        {% if product.price < product.unit_price %}
+                            <p class="unit-price">
+                                {{ product.unit_price|currency }}
+                            </p>
+                        {% endif %}
+                        <p class="sale-price money{% if object.shelf %} sale-price-pix{% endif %}"{% if object.shelf %} data-discount="{{ product.price|floatformat }}"{% endif %}>
+                            {% if object.shelf %}
+                                <strong>{{ product.price|currency }}</strong>
+                            {% else %}
+                                <span class="currency">R$</span> {{ product.price|floatformat:2|split:','|first }}<span class="cents">,{{ product.price|floatformat:2|split:','|last }}</span>
+                            {% endif %}
+                        </p>
+                        {% if object.shelf %}
+                            {% with installments=product.price|get_min_installments %}
+                                <p class="card-installments pt-1">
+                                    <span class="parcel">ou {% if installments > 1 %}<strong class="get_min_installments">{{ installments }}x</strong> de {% endif %}<strong class="get_card_price">{{ product.price|get_card_price|currency }}</strong> no cartão</span>
+                                </p>
+                            {% endwith %}
+                        {% endif %}
+                        {% if product.descont_percentage and not object.shelf %}
+                            <div class="discount">
+                                {{ product.descont_percentage|floatformat|cut:'-' }}%
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <p class="font-size-14 my-4 text-secondary">Produto Indisponível</p>
+                    {% endif %}
+                </div>
+{% endwith %}
+                {% if has_stock and product.available %}
+                    <form method="POST" action="{{ product.get_absolute_url }}" class="product-form mt-3">
+                        <input type="hidden" value="{{ product.product_id }}" name="product"/>
+                        <input type="hidden" value="{{ product.price }}" name="price"/>
+                        <input type="hidden" value="{{ product.get_absolute_url|split:'/'|slice:'1:2'|first }}" name="slug">
+                        {% regroup product.get_all_options|load_json by option_title as options %}
+                        {% if options %}
+                            {# resumo para data-variations="picker" (ex.: "3 opções de cores") #}
+                            <p class="item-variations-summary">{% for option in options %}{% if option.list|length > 1 %}<span>{{ option.list|length }} opções de {{ option.grouper|lower }}</span>{% endif %}{% endfor %}</p>
+                            <div class="item-variations">
+                                <button type="button" class="item-variations-close" aria-label="Fechar opções">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+                                </button>
+                                {% for option in options %}
+                                    <div class="form-group mb-2"{% if option.list|length <= 1 %} style="display:none"{% endif %}>
+                                        <label class="form-label fw-bold w-100 mb-1 fs-12">{{ option.grouper }}</label>
+                                        {% if product.grid.display == "select" %}
+                                            <select name="option_{{ option.list.0.option_id }}" class="form-control" required>
+                                                <option value="">{{ option.grouper|title }}</option>
+                                                {% for value in option.list|dictsort:"option__value" %}
+                                                    <option 
+                                                        value="{{ value.option__value_id }}" 
+                                                        {% for o in product.get_options|load_json %}{% if o.value_id == value.option__value_id %}selected{% endif %}{% endfor %}
+                                                    >
+                                                        {{ value.option__value }}
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                        {% else %}
+                                            {% with first=forloop.first %}
+                                                <div class="d-flex gap-2 flex-wrap values">
+                                                    {% for value in option.list %}
+                                                        {# a partir da 4ª: escondida em data-variations="inline" (vira o "+N") #}
+                                                        <label class="option-value{% if forloop.counter > 3 %} is-extra{% endif %}">
+                                                            <input type="radio" value="{{ value.option__value_id }}" name="option_{{ value.option_id }}" required data-title="{{ option.grouper|title }}" {% if first and value.option__value_id|slugify in product.options %} checked {% endif %} />
+                                                            <span>{{ value.option__value }}</span>
+                                                        </label>
+                                                    {% endfor %}
+                                                    {% if option.list|length > 3 %}
+                                                        <a class="option-more" href="{{ product.get_absolute_url }}" aria-label="Ver todas as opções de {{ option.grouper|lower }}">+{{ option.list|length|add:"-3" }}</a>
+                                                    {% endif %}
+                                                </div>
+                                            {% endwith %}
+                                        {% endif %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="item-purchase">
+                            {# spinner-remove-at-min: no carrinho, o "−" vira lixeira na quantidade 1 #}
+                            <div class="quantity m-0 spinner-remove-at-min" style="display:none;">
+                                <input type="number" value="1" name="quantity" class="spinner-input" min="1" step="1" />
+                            </div>
+                            {% if product.product_type == "3" %}
+                                <a href="{{ product.get_absolute_url }}" class="btn btn-checkout d-flex align-items-center justify-content-center gap-2 not-action" aria-label="Comprar"><i class="icon-cart"></i> Comprar</a>
+                            {% else %}
+                                <button type="button" class="btn btn-checkout d-flex align-items-center justify-content-center gap-2" aria-label="Adicionar {{ product.name }} ao carrinho"><i class="icon-cart"></i> <span class="label-add">{% if object.shelf %}Comprar{% else %}Adicionar{% endif %}</span><span class="label-choose">Escolher</span></button>
+                            {% endif %}
+                        </div>
+                    </form>
+                {% else %}
+                    <div class="product-form">
+                        <a href="{{ product.get_absolute_url }}" class="btn btn-checkout not-action">Visualizar</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    {% endwith %}
+    {% endlocalize %}
+{% endwith %}

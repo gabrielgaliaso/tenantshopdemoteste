@@ -1,0 +1,15 @@
+{% extends "shop/base.html" %}{% load i18n showcases_tags cms_tags user_agents shop_tags %}
+
+{% block metaTitle %}{{ shop_settings.SEO_TITLE_HOME|default:shop_settings.SEO_TITLE }}{% endblock %}
+
+{% block bodyId %}home{% endblock %}
+
+{% block content %}
+TESTE
+    <div class="areaTopBanner">
+        {% showcase_widget "AreaTopBanner" %}
+    </div>
+    <div class="areaContent">
+        {% showcase_widget "AreaContent" %}
+    </div>
+{% endblock %}
